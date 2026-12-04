@@ -205,6 +205,7 @@ const hackathonController = {
                     : `Team "${result.registration.teamName}" registered successfully!`,
                 emailSent: Boolean(mailResult.leaderSent),
                 companyEmailSent: Boolean(mailResult.companySent),
+                emailError: mailResult.leaderError || mailResult.companyError || mailResult.reason || '',
                 registration: result.registration
             });
         } catch (err) {

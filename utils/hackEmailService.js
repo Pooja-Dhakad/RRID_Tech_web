@@ -9,23 +9,75 @@ const fs = require('fs');
 const path = require('path');
 const nodemailer = require('nodemailer');
 
-let cachedTransporter = null;
+const crypto = require('crypto');
 
-function getTransporter() {
-    if (cachedTransporter) return cachedTransporter;
-    const user = process.env.SMTP_USERNAME;
-    const pass = process.env.SMTP_PASSWORD;
-    if (!user || !pass) {
-        return null;
+const transporterCache = new Map();
+
+function buildTransporterFromEnv(prefix) {
+    const user = String(process.env[`${prefix}_USERNAME`] || '').trim();
+    const pass = String(process.env[`${prefix}_PASSWORD`] || '').trim();
+    if (!user || !pass) return null;
+    const host = String(process.env[`${prefix}_HOST`] || process.env.SMTP_HOST || 'smtp.gmail.com').trim();
+    const port = Number(process.env[`${prefix}_PORT`] || process.env.SMTP_PORT || 587);
+    const cacheKey = `${host}:${port}:${user}:${crypto.createHash('sha1').update(pass).digest('hex').slice(0, 8)}`;
+    if (transporterCache.has(cacheKey)) {
+        return {
+            transporter: transporterCache.get(cacheKey),
+            fromEmail: String(process.env[`${prefix}_FROM_EMAIL`] || user).trim()
+        };
     }
-    const port = Number(process.env.SMTP_PORT || 587);
-    cachedTransporter = nodemailer.createTransport({
-        host: process.env.SMTP_HOST || 'smtp.gmail.com',
+    const created = nodemailer.createTransport({
+        host,
         port,
         secure: port === 465,
         auth: { user, pass }
     });
-    return cachedTransporter;
+    transporterCache.set(cacheKey, created);
+    return {
+        transporter: created,
+        fromEmail: String(process.env[`${prefix}_FROM_EMAIL`] || user).trim()
+    };
+}
+
+function getTransporter() {
+    const primary = buildTransporterFromEnv('SMTP');
+    return primary ? primary.transporter : null;
+}
+
+function formatSmtpError(err) {
+    const raw = String((err && err.message) || err || 'Unknown SMTP error');
+    if (/550[- ]5\.4\.5|daily user sending limit exceeded/i.test(raw)) {
+        return 'Gmail daily sending limit exceeded on primary SMTP account (550 5.4.5). Add SMTP_FALLBACK_USERNAME/SMTP_FALLBACK_PASSWORD in .env or wait for Gmail quota reset.';
+    }
+    if (/535[- ]5\.7\.8|Username and Password not accepted/i.test(raw)) {
+        return 'SMTP authentication failed (invalid username or Google App Password).';
+    }
+    return raw;
+}
+
+async function sendWithFallback(mailBuilder) {
+    const candidates = [
+        buildTransporterFromEnv('SMTP'),
+        buildTransporterFromEnv('SMTP_FALLBACK')
+    ].filter(Boolean);
+
+    if (!candidates.length) {
+        return { ok: false, error: 'SMTP credentials not configured' };
+    }
+
+    let lastErr = '';
+    for (let i = 0; i < candidates.length; i++) {
+        const { transporter, fromEmail } = candidates[i];
+        try {
+            const opts = mailBuilder(fromEmail);
+            const info = await transporter.sendMail(opts);
+            return { ok: true, messageId: info.messageId, usedFallback: i > 0 };
+        } catch (err) {
+            lastErr = formatSmtpError(err);
+            console.error(`[HackEmail] Transport #${i + 1} failed:`, err.message);
+        }
+    }
+    return { ok: false, error: lastErr || 'Email delivery failed' };
 }
 
 function escapeHtml(val) {
@@ -364,13 +416,11 @@ function buildCompanyAlertHtml(info, hasLogoCid) {
 }
 
 async function sendHackInnovateConfirmationEmail(payload) {
-    const transporter = getTransporter();
-    if (!transporter) {
+    if (!getTransporter() && !buildTransporterFromEnv('SMTP_FALLBACK')) {
         console.error('[HackEmail] SMTP credentials missing in .env');
         return { sent: false, leaderSent: false, companySent: false, reason: 'SMTP credentials not configured' };
     }
 
-    const fromEmail = process.env.SMTP_FROM_EMAIL || process.env.SMTP_USERNAME;
     const leaderRecipient = String(payload && payload.leaderEmail || '').trim();
     const companyRecipients = getCompanyRecipients();
     const logoAttachment = getLogoAttachment();
@@ -406,20 +456,21 @@ async function sendHackInnovateConfirmationEmail(payload) {
         ].join('\n');
 
         tasks.push(
-            transporter.sendMail({
-                from: `"RID Tech Pvt. Ltd." <${fromEmail}>`,
+            sendWithFallback((fromAddr) => ({
+                from: `"RID Tech Pvt. Ltd." <${fromAddr}>`,
                 to: leaderRecipient,
                 subject: `Registration Successful: ${teamName} (${teamId}) | ${String((payload.campaign && payload.campaign.title) || 'HackInnovate 2026')} - RID Tech`,
                 text: leaderText,
                 html: leaderHtml,
                 attachments
-            }).then((info) => {
-                leaderSent = true;
-                leaderMessageId = info.messageId;
-                console.log(`[HackEmail] Leader confirmation sent to ${leaderRecipient} | messageId=${info.messageId}`);
-            }).catch((err) => {
-                leaderError = err.message;
-                console.error(`[HackEmail] Failed sending leader email to ${leaderRecipient}:`, err.message);
+            })).then((res) => {
+                if (res.ok) {
+                    leaderSent = true;
+                    leaderMessageId = res.messageId || '';
+                    console.log(`[HackEmail] Leader confirmation sent to ${leaderRecipient}${res.usedFallback ? ' (via fallback SMTP)' : ''} | messageId=${leaderMessageId}`);
+                } else {
+                    leaderError = res.error || 'Failed sending leader email';
+                }
             })
         );
     }
@@ -438,21 +489,22 @@ async function sendHackInnovateConfirmationEmail(payload) {
         ].join('\n');
 
         tasks.push(
-            transporter.sendMail({
-                from: `"RID Tech HackInnovate Portal" <${fromEmail}>`,
+            sendWithFallback((fromAddr) => ({
+                from: `"RID Tech HackInnovate Portal" <${fromAddr}>`,
                 to: companyRecipients.join(', '),
-                replyTo: leaderRecipient || fromEmail,
+                replyTo: leaderRecipient || fromAddr,
                 subject: `[New Team Applied] ${teamName} (${teamId}) - HackInnovate Registration`,
                 text: companyText,
                 html: companyHtml,
                 attachments
-            }).then((info) => {
-                companySent = true;
-                companyMessageId = info.messageId;
-                console.log(`[HackEmail] Company notification sent to [${companyRecipients.join(', ')}] | messageId=${info.messageId}`);
-            }).catch((err) => {
-                companyError = err.message;
-                console.error('[HackEmail] Failed sending company notification email:', err.message);
+            })).then((res) => {
+                if (res.ok) {
+                    companySent = true;
+                    companyMessageId = res.messageId || '';
+                    console.log(`[HackEmail] Company notification sent to [${companyRecipients.join(', ')}]${res.usedFallback ? ' (via fallback SMTP)' : ''} | messageId=${companyMessageId}`);
+                } else {
+                    companyError = res.error || 'Failed sending company email';
+                }
             })
         );
     }
@@ -484,7 +536,7 @@ function buildEventInviteHtml(info, hasLogoCid) {
     const eventTitle = escapeHtml((info.campaign && info.campaign.title) || 'HackInnovate 2026');
     const venue = escapeHtml((info.campaign && info.campaign.venue) || 'RID Tech Innovation Studio, Bhopal');
     const eventDate = escapeHtml((info.campaign && (info.campaign.eventDate || info.campaign.eventDateText)) || 'TBA — Coming Soon');
-    const websiteUrl = escapeHtml((process.env.WEBSITE_URL || 'https://rrid-tech-web.onrender.com').replace(/\/$/, ''));
+    const websiteUrl = escapeHtml((process.env.WEBSITE_URL || 'https://www.ridtech.in').replace(/\/$/, ''));
     const portalUrl = `${websiteUrl}/hackathon`;
     const whatsappUrl = escapeHtml((info.campaign && info.campaign.whatsappGroupUrl) || 'https://wa.me/919202707903');
 
@@ -574,13 +626,11 @@ function buildEventInviteHtml(info, hasLogoCid) {
 }
 
 async function sendHackathonInviteEmail(payload) {
-    const transporter = getTransporter();
-    if (!transporter) {
+    if (!getTransporter() && !buildTransporterFromEnv('SMTP_FALLBACK')) {
         console.warn('[HackEmail] SMTP credentials missing; skipping event invite email.');
         return { sent: false, reason: 'smtp_not_configured' };
     }
 
-    const fromEmail = process.env.SMTP_FROM_EMAIL || process.env.SMTP_USERNAME;
     const logoAttachment = getLogoAttachment();
     const attachments = logoAttachment ? [logoAttachment] : [];
     const hasLogo = Boolean(logoAttachment);
@@ -611,21 +661,19 @@ async function sendHackathonInviteEmail(payload) {
         'RRID TECH PRIVATE LIMITED, Bhopal (MP)'
     ].filter(Boolean).join('\n');
 
-    try {
-        const info = await transporter.sendMail({
-            from: `"RID Tech Pvt. Ltd." <${fromEmail}>`,
-            to: leaderRecipient,
-            subject: `Official Event Invite & Participation Confirmed: ${teamName} (${teamId}) | ${eventTitle}`,
-            text: inviteText,
-            html: inviteHtml,
-            attachments
-        });
-        console.log(`[HackEmail] Event invite sent to ${leaderRecipient} | messageId=${info.messageId}`);
-        return { sent: true, messageId: info.messageId };
-    } catch (err) {
-        console.error(`[HackEmail] Failed sending event invite to ${leaderRecipient}:`, err.message);
-        return { sent: false, error: err.message };
+    const res = await sendWithFallback((fromAddr) => ({
+        from: `"RID Tech Pvt. Ltd." <${fromAddr}>`,
+        to: leaderRecipient,
+        subject: `Official Event Invite & Participation Confirmed: ${teamName} (${teamId}) | ${eventTitle}`,
+        text: inviteText,
+        html: inviteHtml,
+        attachments
+    }));
+    if (res.ok) {
+        console.log(`[HackEmail] Event invite sent to ${leaderRecipient}${res.usedFallback ? ' (via fallback SMTP)' : ''} | messageId=${res.messageId}`);
+        return { sent: true, messageId: res.messageId };
     }
+    return { sent: false, error: res.error };
 }
 
 module.exports = {

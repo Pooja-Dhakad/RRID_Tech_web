@@ -931,6 +931,14 @@ body.fd-menu-open {
     color: #FFFFFF;
 }
 
+.fd-apps-custom-img {
+    width: 22px;
+    height: 22px;
+    object-fit: contain;
+    border-radius: 5px;
+    display: block;
+}
+
 .fd-apps-label {
     font-size: 11.5px;
     font-weight: 600;
@@ -1277,20 +1285,42 @@ body.fd-menu-open {
     flex-direction: column !important;
     align-items: center !important;
     gap: 8px !important;
+    max-height: 140px !important;
     padding: 12px 22px !important;
     border-radius: 18px !important;
     border: 1px solid rgba(148, 163, 184, 0.24) !important;
     background: rgba(15, 34, 72, 0.8) !important;
     color: #FFFFFF !important;
     cursor: pointer !important;
-    transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease !important;
+    opacity: 1 !important;
+    transform: rotate(0deg) scale(1) !important;
+    transform-origin: center center !important;
+    overflow: hidden !important;
+    transition:
+        transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.26s ease,
+        max-height 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+        padding 0.32s ease,
+        border-width 0.2s ease,
+        background-color 0.2s ease,
+        box-shadow 0.2s ease !important;
 }
 
-.rid-mob-apps-trigger:hover,
-.rid-mob-apps-wrap.is-open .rid-mob-apps-trigger {
+.rid-mob-apps-trigger:hover {
     background: rgba(21, 94, 239, 0.25) !important;
     border-color: rgba(96, 165, 250, 0.55) !important;
     box-shadow: 0 12px 28px -12px rgba(37, 99, 235, 0.6) !important;
+}
+
+.rid-mob-apps-wrap.is-open .rid-mob-apps-trigger {
+    opacity: 0 !important;
+    transform: rotate(135deg) scale(0.35) !important;
+    max-height: 0 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    border-width: 0 !important;
+    margin: 0 !important;
+    pointer-events: none !important;
 }
 
 .rid-mob-apps-dots {
@@ -1303,11 +1333,11 @@ body.fd-menu-open {
     align-items: center !important;
     justify-content: center !important;
     box-shadow: 0 10px 22px -8px rgba(14, 165, 233, 0.65) !important;
-    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1) !important;
+    transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 .rid-mob-apps-wrap.is-open .rid-mob-apps-dots {
-    transform: rotate(90deg) scale(1.05) !important;
+    transform: rotate(180deg) scale(0.6) !important;
 }
 
 .rid-mob-apps-trigger-lbl {
@@ -1322,27 +1352,50 @@ body.fd-menu-open {
     width: 100% !important;
     display: grid !important;
     grid-template-rows: 0fr !important;
+    max-height: 0 !important;
+    overflow: hidden !important;
     opacity: 0 !important;
-    transform: translateY(-6px) scale(0.97) !important;
-    transition: grid-template-rows 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1) !important;
+    transform: translateY(10px) scale(0.95) !important;
+    pointer-events: none !important;
+    transition:
+        grid-template-rows 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.28s ease,
+        transform 0.38s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 .rid-mob-apps-wrap.is-open .rid-mob-apps-collapse {
-    grid-template-rows: 1fr !important;
+    /* Keep the launcher inside the mobile drawer and let its tiles scroll on
+       short screens instead of clipping the last row at the viewport edge. */
+    grid-template-rows: minmax(0, 1fr) !important;
+    max-height: calc(100dvh - 170px) !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+    scrollbar-width: thin !important;
+    scrollbar-color: var(--rid-blue-accent) transparent !important;
     opacity: 1 !important;
     transform: translateY(0) scale(1) !important;
+    pointer-events: auto !important;
 }
 
 .rid-mob-apps-collapse-inner {
-    overflow: hidden !important;
+    min-height: 0 !important;
+    overflow: visible !important;
 }
 
 .rid-mob-apps-box {
-    background: rgba(10, 22, 48, 0.72) !important;
-    border: 1px solid rgba(148, 163, 184, 0.2) !important;
+    background: linear-gradient(180deg, var(--rid-navy-surface), var(--rid-navy)) !important;
+    border: 1px solid var(--rid-border-blue) !important;
     border-radius: 20px !important;
     padding: 14px !important;
-    margin-top: 12px !important;
+    margin-top: 4px !important;
+}
+
+.rid-mob-apps-head {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px !important;
+    margin-bottom: 12px !important;
 }
 
 .rid-mob-apps-title {
@@ -1351,7 +1404,29 @@ body.fd-menu-open {
     font-weight: 700 !important;
     color: #E2E8F0 !important;
     letter-spacing: 0.01em !important;
-    margin: 0 0 12px !important;
+    margin: 0 !important;
+}
+
+.rid-mob-apps-close {
+    width: 30px !important;
+    height: 30px !important;
+    border-radius: 50% !important;
+    border: 1px solid rgba(148, 163, 184, 0.28) !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: #F8FAFC !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer !important;
+    flex-shrink: 0 !important;
+    transition: transform 0.22s ease, background-color 0.2s ease, border-color 0.2s ease !important;
+}
+
+.rid-mob-apps-close:hover,
+.rid-mob-apps-close:active {
+    background: rgba(239, 68, 68, 0.25) !important;
+    border-color: rgba(248, 113, 113, 0.55) !important;
+    transform: rotate(90deg) !important;
 }
 
 .rid-mob-apps-grid {
@@ -1368,12 +1443,32 @@ body.fd-menu-open {
     gap: 7px !important;
     padding: 12px 6px !important;
     border-radius: 14px !important;
-    background: rgba(255, 255, 255, 0.05) !important;
-    border: 1px solid rgba(255, 255, 255, 0.07) !important;
+    background: rgba(21, 94, 239, 0.08) !important;
+    border: 1px solid rgba(96, 165, 250, 0.14) !important;
     text-decoration: none !important;
     text-align: center !important;
-    transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease !important;
+    opacity: 0 !important;
+    transform: translateY(10px) scale(0.92) !important;
+    transition:
+        opacity 0.32s ease,
+        transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 0.18s ease,
+        border-color 0.18s ease !important;
 }
+
+.rid-mob-apps-wrap.is-open .rid-mob-app-tile {
+    opacity: 1 !important;
+    transform: translateY(0) scale(1) !important;
+}
+
+.rid-mob-apps-wrap.is-open .rid-mob-app-tile:nth-child(2) { transition-delay: 25ms !important; }
+.rid-mob-apps-wrap.is-open .rid-mob-app-tile:nth-child(3) { transition-delay: 50ms !important; }
+.rid-mob-apps-wrap.is-open .rid-mob-app-tile:nth-child(4) { transition-delay: 75ms !important; }
+.rid-mob-apps-wrap.is-open .rid-mob-app-tile:nth-child(5) { transition-delay: 100ms !important; }
+.rid-mob-apps-wrap.is-open .rid-mob-app-tile:nth-child(6) { transition-delay: 125ms !important; }
+.rid-mob-apps-wrap.is-open .rid-mob-app-tile:nth-child(7) { transition-delay: 150ms !important; }
+.rid-mob-apps-wrap.is-open .rid-mob-app-tile:nth-child(8) { transition-delay: 175ms !important; }
+.rid-mob-apps-wrap.is-open .rid-mob-app-tile:nth-child(9) { transition-delay: 200ms !important; }
 
 .rid-mob-app-tile:hover,
 .rid-mob-app-tile:active {

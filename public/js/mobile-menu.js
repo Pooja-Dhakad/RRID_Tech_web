@@ -45,6 +45,14 @@
         document.body.classList.add('fd-menu-open');
     }
 
+    function setMobAppsOpen(open) {
+        var appsWrap = document.getElementById('ridMobAppsWrap');
+        var appsBtn = document.getElementById('ridMobAppsTrigger');
+        if (!appsWrap) return;
+        appsWrap.classList.toggle('is-open', Boolean(open));
+        if (appsBtn) appsBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
     function closeMobileMenu() {
         var els = getMobileElements();
         if (els.menu) {
@@ -58,6 +66,7 @@
         if (els.toggle) {
             els.toggle.setAttribute('aria-expanded', 'false');
         }
+        setMobAppsOpen(false);
         document.body.classList.remove('fd-menu-open');
     }
 
@@ -142,11 +151,15 @@
         if (appsBtn) {
             e.preventDefault();
             e.stopPropagation();
-            var appsWrap = document.getElementById('ridMobAppsWrap');
-            if (appsWrap) {
-                var isOpen = appsWrap.classList.toggle('is-open');
-                appsBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-            }
+            setMobAppsOpen(true);
+            return;
+        }
+
+        var appsCloseBtn = e.target.closest('#ridMobAppsClose');
+        if (appsCloseBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+            setMobAppsOpen(false);
             return;
         }
 

@@ -8,6 +8,18 @@ const defaultHeaderConfig = {
     logoUrl: '/assets/rid-theme-logo.svg',
     logoAlt: 'RID Tech Pvt Ltd',
     homeLabel: 'Home',
+    quickAppsHeading: 'Explore RID Tech Products',
+    quickApps: [
+        { label: 'All India Test', href: '/about#cap-0', icon: 'globe', iconImage: '', openInNewTab: false },
+        { label: 'Courses', href: '/about#cap-1', icon: 'smartphone', iconImage: '', openInNewTab: false },
+        { label: 'News', href: '/projects#featured-projects', icon: 'shoppingBag', iconImage: '', openInNewTab: false },
+        { label: 'AI Solutions', href: '/about#cap-4', icon: 'cpu', iconImage: '', openInNewTab: false },
+        { label: 'ResearchPapers', href: '/about#cap-3', icon: 'database', iconImage: '', openInNewTab: false },
+        { label: 'Tech Notes', href: '/about#tech-stack', icon: 'code', iconImage: '', openInNewTab: false },
+        { label: 'Projects', href: '/projects', icon: 'folderKanban', iconImage: '', openInNewTab: false },
+        { label: 'About Us', href: '/about', icon: 'users', iconImage: '', openInNewTab: false },
+        { label: 'Contact Us', href: '/contact', icon: 'quote', iconImage: '', openInNewTab: false }
+    ],
     navMenus: [
         {
             id: 'about',

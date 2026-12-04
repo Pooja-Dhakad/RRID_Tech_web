@@ -101,6 +101,26 @@ const hackathonCampaignSchema = new mongoose.Schema({
         default: 'https://chat.whatsapp.com/JHKKSBqQY4tIRcLWHV30SS?s=sh&p=a&iam=2',
         trim: true
     },
+    contactAddress: {
+        type: String,
+        default: 'RID Tech, Indrapuri, 51 Indrapuri, Sector C. Jubali Gate, Near Croma, Bhel, Bhopal, Huzur, Madhya Pradesh, India, (402022)',
+        trim: true
+    },
+    contactMapUrl: {
+        type: String,
+        default: 'https://maps.google.com/?q=RID+Tech+Indrapuri,Bhopal,MP',
+        trim: true
+    },
+    contactPhone: {
+        type: String,
+        default: '+91- 9202707903',
+        trim: true
+    },
+    contactEmail: {
+        type: String,
+        default: 'ridorg.in@gmail.com',
+        trim: true
+    },
     themes: [{ type: String, trim: true }],
     prizes: [prizeSchema],
     faqs: [faqSchema],
